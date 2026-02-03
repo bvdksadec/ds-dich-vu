@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Danh sách dịch vụ</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #111b2e;
+      --muted: #9fb0d0;
+      --text: #e8eefc;
+      --border: rgba(255, 255, 255, .12);
+      --warn: #ffb4b4;
+      --ok: #b9ffd6;
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background: var(--bg);
+      color: var(--text)
+    }
+
+    .wrap {
+      max-width: 1280px;
+      margin: 22px auto;
+      padding: 0 16px
+    }
+
+    .h1 {
+      font-size: 20px;
+      font-weight: 900;
+      margin: 0 0 6px
+    }
+
+    .sub {
+      color: var(--muted);
+      margin: 0 0 14px;
+      line-height: 1.45
+    }
+
+    .card {
+      background: rgba(17, 27, 46, .88);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px
+    }
+
+    label {
+      display: block;
+      font-weight: 800;
+      margin: 10px 0 6px
+    }
+
+    input[type=file] {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b152a;
+      color: var(--text);
+    }
+
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+      font-weight: 900;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #4facfe;
+      color: #071021;
+    }
+
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border)
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      color: var(--muted)
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .03)
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px
+    }
+
+    .danger {
+      color: var(--warn)
+    }
+
+    .ok {
+      color: var(--ok)
+    }
+
+    .table-wrap {
+      margin-top: 14px;
+      overflow: auto;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      height: 1000px:
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      min-width: 1350px;
+      background: rgba(8, 14, 28, .55)
+    }
+
+    th,
+    td {
+      padding: 10px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+      white-space: nowrap
+    }
+
+    /* ✅ thead không xuyên thấu */
+    th {
+      position: sticky;
+      top: 0;
+      background: #0b152a;
+      z-index: 5;
+      text-align: left
+    }
+
+    tr:hover td {
+      background: rgba(79, 172, 254, .06)
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="h1">Xuất DS dịch vụ</div>
+    <div class="sub">
+      <div class="mono">
+        Output: Stt | Mã BA | Họ tên bệnh nhân | Họ tên BS khám bệnh | Tháng | Phòng | Số ca | Đơn giá | Thành tiền |
+        thuốc | xét nghiệm | CĐHA
+      </div>
+      <div>Quy ước: Số ca = 1 • Đơn giá = 100000 • Thành tiền = 100000</div>
+    </div>
+
+    <div class="card">
+      <label>1) Master (Báo cáo tổng hợp dữ liệu ngoại trú, nội trú BVDK SDC) - .xlsx/.xls</label>
+      <input id="fMaster" type="file" accept=".xlsx,.xls" />
+
+      <label>2) Xét nghiệm (Danh sách chỉ định xét nghiệm DKDTP) - .xlsx/.xls</label>
+      <input id="fXN" type="file" accept=".xlsx,.xls" />
+
+      <label>3) Thuốc (Danh sách duyệt thuốc) - .xlsx/.xls</label>
+      <input id="fThuoc" type="file" accept=".xlsx,.xls" />
+
+      <label>4) CĐHA (06. Danh sách bệnh nhân thực hiện CĐHA)- .xlsx/.xls</label>
+      <input id="fCDHA" type="file" accept=".xlsx,.xls" />
+
+      <div class="btns">
+        <button id="btnRun" type="button">Gộp dữ liệu</button>
+        <button id="btnExport" type="button" class="secondary" disabled>Download Excel</button>
+        <button id="btnClear" type="button" class="secondary">Xóa</button>
+      </div>
+
+      <div class="stats" id="stats"></div>
+      <div class="hint ok" id="hintOk"></div>
+      <div class="hint danger" id="err"></div>
+
+      <div class="hint mono" id="debug" style="white-space:pre-wrap;margin-top:10px;"></div>
+    </div>
+
+    <div class="table-wrap" id="tableWrap" style="display:none;">
+      <table id="outTable"></table>
+    </div>
+  </div>
+
+  <script>
+    // ===== UI =====
+    function setErr(msg) { document.getElementById("err").textContent = msg || ""; }
+    function setOk(msg) { document.getElementById("hintOk").textContent = msg || ""; }
+    function setDebug(msg) { document.getElementById("debug").textContent = msg || ""; }
+    function renderStats(obj) {
+      const el = document.getElementById("stats");
+      el.innerHTML = "";
+      for (const [k, v] of Object.entries(obj)) {
+        const d = document.createElement("div");
+        d.className = "pill";
+        d.textContent = `${k}: ${v}`;
+        el.appendChild(d);
+      }
+    }
+
+    // ===== Normalize ID =====
+    function normalizeId(v) {
+      if (v === null || v === undefined) return "";
+      if (typeof v === "number") {
+        if (!Number.isFinite(v)) return "";
+        return String(Math.trunc(v));
+      }
+      let s = String(v).trim();
+      if (/^\d+\.0+$/.test(s)) s = s.replace(/\.0+$/, "");
+      if (/[eE]/.test(s)) {
+        const n = Number(s);
+        if (Number.isFinite(n)) return String(Math.trunc(n));
+      }
+      return s.replace(/[^\d]/g, "");
+    }
+
+    // ===== Column letter -> index (A=0) =====
+    function colLetterToIndex(letter) {
+      let s = String(letter).trim().toUpperCase();
+      let n = 0;
+      for (let i = 0; i < s.length; i++) {
+        n = n * 26 + (s.charCodeAt(i) - 64);
+      }
+      return n - 1;
+    }
+    function cell(row, colLetter) {
+      const idx = colLetterToIndex(colLetter);
+      return (row && idx >= 0) ? row[idx] : "";
+    }
+
+    // ===== Read sheet as AOA (BINARY like old code) =====
+    function readXlsxToAOA_Binary(file) {
+      return new Promise((resolve, reject) => {
+        if (!window.XLSX) return reject(new Error("NO_XLSX"));
+        const reader = new FileReader();
+        reader.readAsBinaryString(file);
+        reader.onload = (evt) => {
+          try {
+            const wb = XLSX.read(evt.target.result, { type: "binary" });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+            resolve(aoa);
+          } catch (e) {
+            reject(e);
+          }
+        };
+        reader.onerror = () => reject(new Error("READ_FAIL"));
+      });
+    }
+
+    // ===== Build Set from fixed column =====
+    function buildSetFromCol(aoa, colLetter, startRow = 1) {
+      const set = new Set();
+      for (let r = startRow; r < aoa.length; r++) {
+        const k = normalizeId(cell(aoa[r], colLetter));
+        if (k) set.add(k);
+      }
+      return set;
+    }
+
+    // ===== Render table =====
+    function renderTable(rows) {
+      const table = document.getElementById("outTable");
+      table.innerHTML = "";
+      if (!rows.length) {
+        document.getElementById("tableWrap").style.display = "none";
+        return;
+      }
+      document.getElementById("tableWrap").style.display = "block";
+
+      const headers = Object.keys(rows[0]);
+      const thead = document.createElement("thead");
+      const trh = document.createElement("tr");
+      headers.forEach(h => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        trh.appendChild(th);
+      });
+      thead.appendChild(trh);
+
+      const tbody = document.createElement("tbody");
+      rows.forEach(r => {
+        const tr = document.createElement("tr");
+        headers.forEach(h => {
+          const td = document.createElement("td");
+          td.textContent = r[h] ?? "";
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(thead);
+      table.appendChild(tbody);
+    }
+
+    function exportExcel(rows) {
+      if (!window.XLSX) {
+        setErr("Không export Excel được vì thiếu XLSX. Hãy đặt xlsx.full.min.js cùng thư mục với file HTML.");
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "DS_DichVu");
+      XLSX.writeFile(wb, "DS_DichVu_TheoMau.xlsx");
+    }
+
+    // ===== Tháng từ 1 ô thời gian (dd/mm/yyyy...) =====
+    function formatMonth(val) {
+      const s = String(val ?? "").trim();
+      if (!s) return "";
+      let m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+      if (m) {
+        const mm = parseInt(m[2], 10);
+        let yy = parseInt(m[3], 10);
+        if (yy < 100) yy += 2000;
+        if (mm >= 1 && mm <= 12) return `${String(mm).padStart(2, "0")}/${yy}`;
+      }
+      m = s.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (m) {
+        const yy = parseInt(m[1], 10);
+        const mm = parseInt(m[2], 10);
+        if (mm >= 1 && mm <= 12) return `${String(mm).padStart(2, "0")}/${yy}`;
+      }
+      return "";
+    }
+
+    // ===== Mapping fixed columns theo bạn cung cấp =====
+    const MAP = {
+      master_maBA: "H",
+      master_maBN: "J",
+      master_bs: "AP", // Họ tên BS khám bệnh
+      xn_maBA: "D",
+      thuoc_maBA: "G",
+      cdha_maBN: "B",
+
+      // auto theo header nếu để trống
+      master_tenBN: "",
+      master_phong: "",
+      master_time: ""
+    };
+
+    function findColByHeader(aoa, keywords) {
+      const header = (aoa[0] || []).map(x => String(x ?? "").toLowerCase());
+      for (let i = 0; i < header.length; i++) {
+        const h = header[i] || "";
+        if (keywords.some(k => h.includes(k))) return i;
+      }
+      return -1;
+    }
+
+    let outputRows = [];
+
+    document.getElementById("btnClear").addEventListener("click", () => {
+      ["fMaster", "fXN", "fThuoc", "fCDHA"].forEach(id => document.getElementById(id).value = "");
+      outputRows = [];
+      renderTable([]);
+      renderStats({});
+      setErr(""); setOk(""); setDebug("");
+      document.getElementById("btnExport").disabled = true;
+    });
+
+    document.getElementById("btnRun").addEventListener("click", async () => {
+      setErr(""); setOk(""); setDebug("");
+      try {
+        const fMaster = document.getElementById("fMaster").files[0];
+        const fXN = document.getElementById("fXN").files[0];
+        const fThuoc = document.getElementById("fThuoc").files[0];
+        const fCDHA = document.getElementById("fCDHA").files[0];
+
+        if (!fMaster || !fXN || !fThuoc || !fCDHA) {
+          setErr("Bạn cần chọn đủ 4 file .xlsx/.xls: Master, XN, Thuốc, CĐHA.");
+          return;
+        }
+
+        const [aoaMaster, aoaXN, aoaThuoc, aoaCDHA] = await Promise.all([
+          readXlsxToAOA_Binary(fMaster),
+          readXlsxToAOA_Binary(fXN),
+          readXlsxToAOA_Binary(fThuoc),
+          readXlsxToAOA_Binary(fCDHA),
+        ]);
+
+        if (aoaMaster.length < 2) {
+          setErr("File Master không có dữ liệu (hoặc chỉ có header).");
+          return;
+        }
+
+        // Lookup sets
+        const setXN_byBA = buildSetFromCol(aoaXN, MAP.xn_maBA, 1);
+        const setThuoc_byBA = buildSetFromCol(aoaThuoc, MAP.thuoc_maBA, 1);
+        const setCDHA_byBN = buildSetFromCol(aoaCDHA, MAP.cdha_maBN, 1);
+
+        // master optional columns (auto if not fixed)
+        const idxTenBN = MAP.master_tenBN
+          ? colLetterToIndex(MAP.master_tenBN)
+          : findColByHeader(aoaMaster, ["tenbenhnhan", "họ tên bệnh nhân", "họ tên"]);
+        const idxPhong = MAP.master_phong
+          ? colLetterToIndex(MAP.master_phong)
+          : findColByHeader(aoaMaster, ["phongkhamvao", "phòng khám", "phòng"]);
+        const idxTime = MAP.master_time
+          ? colLetterToIndex(MAP.master_time)
+          : findColByHeader(aoaMaster, ["thoigianvaovien", "ngayvv", "thời gian"]);
+
+        const DON_GIA = 100000;
+        const SO_CA = 1;
+        const THANH_TIEN = 100000;
+
+        outputRows = [];
+        for (let r = 1; r < aoaMaster.length; r++) {
+          const row = aoaMaster[r] || [];
+
+          const maBA = normalizeId(cell(row, MAP.master_maBA));
+          const maBN = normalizeId(cell(row, MAP.master_maBN));
+
+          const hoTenBN = (idxTenBN >= 0) ? String(row[idxTenBN] ?? "") : "";
+          const hoTenBS = String(cell(row, MAP.master_bs) ?? "");
+          const phong = (idxPhong >= 0) ? String(row[idxPhong] ?? "") : "";
+          const thang = (idxTime >= 0) ? formatMonth(row[idxTime]) : "";
+
+          const coThuoc = (maBA && setThuoc_byBA.has(maBA)) ? 1 : 0;
+          const coXN = (maBA && setXN_byBA.has(maBA)) ? 1 : 0;
+          const coCDHA = (maBN && setCDHA_byBN.has(maBN)) ? 1 : 0;
+
+          outputRows.push({
+            "Stt": outputRows.length + 1,
+            "Mã BA": maBA,
+            "Họ tên bệnh nhân": hoTenBN,
+            "Họ tên BS khám bệnh": hoTenBS,
+            "Tháng": thang,
+            "Phòng": phong,
+            "Số ca": SO_CA,
+            "Đơn giá": DON_GIA,
+            "Thành tiền": THANH_TIEN,
+            "thuốc": coThuoc,
+            "xét nghiệm": coXN,
+            "CĐHA": coCDHA
+          });
+        }
+
+        renderTable(outputRows);
+
+        const cntXN = outputRows.reduce((s, r) => s + (r["xét nghiệm"] || 0), 0);
+        const cntThuoc = outputRows.reduce((s, r) => s + (r["thuốc"] || 0), 0);
+        const cntCDHA = outputRows.reduce((s, r) => s + (r["CĐHA"] || 0), 0);
+
+        renderStats({
+          "Master": outputRows.length,
+          "XN set": setXN_byBA.size,
+          "Thuốc set": setThuoc_byBA.size,
+          "CĐHA set": setCDHA_byBN.size,
+          "Có XN": cntXN,
+          "Có Thuốc": cntThuoc,
+          "Có CĐHA": cntCDHA
+        });
+
+        setDebug(
+          `Cột dùng:
+- Master Mã BA: ${MAP.master_maBA}
+- Master Mã BN: ${MAP.master_maBN}
+- Master BS: ${MAP.master_bs} (AP)
+- XN Mã BA: ${MAP.xn_maBA}
+- Thuốc Mã BA: ${MAP.thuoc_maBA}
+- CĐHA Mã BN: ${MAP.cdha_maBN}`);
+
+        document.getElementById("btnExport").disabled = outputRows.length === 0;
+        setOk("OK. Đã gộp dữ liệu và xuất đúng mẫu cột.");
+      } catch (e) {
+        console.error(e);
+        if (e && e.message === "NO_XLSX") {
+          setErr("Thiếu thư viện XLSX. Hãy đặt xlsx.full.min.js cùng thư mục với file HTML.");
+        } else {
+          setErr("Lỗi đọc/gộp file. Có thể file bị password hoặc sheet đầu tiên không đúng dữ liệu.");
+        }
+      }
+    });
+
+    document.getElementById("btnExport").addEventListener("click", () => exportExcel(outputRows));
+  </script>
+</body>
+
+</html>
